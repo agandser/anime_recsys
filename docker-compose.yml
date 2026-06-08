@@ -1,0 +1,45 @@
+services:
+  api:
+    build: .
+    image: anime-recsys-inference:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENBLAS_NUM_THREADS=1
+      - OMP_NUM_THREADS=1
+      - ANIME_RECSYS_ARTIFACTS_DIR=/app/artifacts
+      - ANIME_RECSYS_LLM_API_KEY=${ANIME_RECSYS_LLM_API_KEY:-}
+      - ANIME_RECSYS_LLM_BASE_URL=${ANIME_RECSYS_LLM_BASE_URL:-https://api.vsellm.ru/v1}
+      - ANIME_RECSYS_LLM_MODEL=${ANIME_RECSYS_LLM_MODEL:-anthropic/claude-haiku-4.5}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; data=json.load(urllib.request.urlopen('http://localhost:8000/health')); raise SystemExit(0 if data.get('models_loaded') else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
+  frontend:
+    image: anime-recsys-inference:latest
+    build: .
+    command: streamlit run frontend/app.py --server.address 0.0.0.0 --server.port 8501
+    ports:
+      - "8501:8501"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENBLAS_NUM_THREADS=1
+      - OMP_NUM_THREADS=1
+      - ANIME_RECSYS_API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

@@ -1,0 +1,52 @@
+# Data and model artifacts
+data/archive/
+data/archive.zip
+data/raw/
+data/processed/
+data/enriched/
+data/mramazan/
+data/recbole*/
+data/DSSM-*/
+data/LightGCN-*/
+data/model-*/
+data/*.zip
+artifacts/
+
+# Runtime/cloud leftovers
+.cloud_bundle/
+.cloud_ranker_artifacts/
+cloud_*_bundle.zip
+cloud_*_bundle.tar.gz
+cloud_retrain_bundle.*
+cloud_*_artifacts.zip
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Environments
+.env
+.venv/
+venv/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Tool outputs
+catboost_info/
+log_tensorboard/
+*.log
+anime-recsys-code.zip
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
