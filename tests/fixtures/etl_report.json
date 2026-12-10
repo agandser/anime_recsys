@@ -1,0 +1,51 @@
+{
+  "config": {
+    "min_ratings_per_user": 10,
+    "min_ratings_per_item": 20,
+    "max_kcore_iterations": 5,
+    "split_fractions": {
+      "train": 0.8,
+      "val": 0.1,
+      "test": 0.1
+    },
+    "holdout_fraction": 0.2,
+    "min_holdout_positives": 1
+  },
+  "labels": {
+    "positive_threshold": 7,
+    "grade_z_cutoffs": [
+      0.0,
+      1.0
+    ]
+  },
+  "raw_ratings": 148170496,
+  "clean_ratings": 144679503,
+  "splits": {
+    "val": {
+      "users": 132860,
+      "ratings": 14125249,
+      "holdout_ratings": 2831217,
+      "positive_share": 0.7777196706408503
+    },
+    "test": {
+      "users": 132906,
+      "ratings": 14134570,
+      "holdout_ratings": 2835185,
+      "positive_share": 0.7783221562452908
+    },
+    "train": {
+      "users": 1091385,
+      "ratings": 113673661,
+      "holdout_ratings": 0,
+      "positive_share": 0.7774570751266646
+    }
+  },
+  "n_items": 16183,
+  "grade_distribution": {
+    "0": 31570355,
+    "2": 55847137,
+    "1": 34775790,
+    "3": 19740198
+  },
+  "seconds": 834.4
+}

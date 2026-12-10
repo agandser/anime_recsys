@@ -1,0 +1,128 @@
+# Single source of truth for the offline pipeline.
+# Every stage (Spark ETL, training, evaluation, Airflow DAG) reads this file.
+
+seed: 42
+
+paths:
+  raw_ratings: data/mramazan/ratings.csv
+  raw_anime: data/mramazan/animes.csv
+  anilist_cache: data/enriched/anilist          # raw GraphQL responses, one JSON per title
+  lake: data/lake                               # parquet output of ETL (silver layer)
+  artifacts: artifacts/runs                     # one folder per training run
+
+etl:
+  # Iterative k-core filter: repeat until both thresholds hold simultaneously.
+  min_ratings_per_user: 10
+  min_ratings_per_item: 20
+  max_kcore_iterations: 5
+  # User-level split. Users never cross splits, so the ranker is trained on
+  # `val` users and every reported number comes from unseen `test` users.
+  split_fractions: { train: 0.8, val: 0.1, test: 0.1 }
+  # For val/test users this share of their ratings is visible to the model
+  # (fold-in profile), the rest is the hidden holdout we try to recover.
+  holdout_fraction: 0.2
+  min_holdout_positives: 1
+
+labels:
+  # A rating is positive when it is at least `positive_threshold` (MAL "good").
+  # Positives get graded relevance 1..3 from the user-normalised z-score,
+  # so a 7 from a harsh critic weighs more than a 7 from someone who rates everything 9+.
+  positive_threshold: 7
+  grade_z_cutoffs: [0.0, 1.0]   # z > 0 -> +1 grade, z > 1 -> +1 more
+
+eval:
+  # Users sampled from val/test for offline metrics (full split is used by the ranker).
+  max_users: 20000
+  ks: [10, 20, 100]
+  # Anonymous-visitor protocol: the model sees only N random ratings of each test user.
+  short_profiles: [5, 20]
+
+models:
+  # Interaction signal collaborative models learn from:
+  # positives_graded (1..3) | positives (binary) | watched (every rated title)
+  input: positives_graded
+  ease:
+    l2: 500.0
+  # neighbourhood baselines, tuned on val users (training/tune_neighbors.py)
+  itemknn:
+    input: positives_graded
+    k: 10
+    shrink: 0.0
+  rp3beta:
+    input: positives
+    alpha: 0.75
+    beta: 0.65
+    k: 800
+  als:
+    factors: 128
+    regularization: 0.05
+    iterations: 15
+    alpha: 10.0
+  multivae:
+    hidden: 600
+    latent: 200
+    dropout: 0.5
+    beta_max: 0.2
+    anneal_steps: 20000
+    epochs: 30
+    batch_size: 1024
+    lr: 0.001
+  bert:
+    d: 256
+    heads: 4
+    layers: 2
+    ff: 1024
+    dropout: 0.1
+    max_len: 128
+    mask_prob: 0.2
+    batch_size: 512
+    lr: 0.001
+    # train to a plateau, not to a fixed budget: the 20-epoch OneCycle run was still
+    # improving at its last epochs (val ndcg@20 0.422 -> 0.522, best at 19/20)
+    schedule: plateau
+    epochs: 60            # upper bound only
+    warmup_steps: 2000
+    lr_patience: 1        # halve LR after an epoch without val gain
+    lr_factor: 0.5
+    patience: 5           # stop after 5 epochs without val gain
+    min_delta: 0.001
+
+ranker:
+  # Candidate sources: which model, what profile signal it reads, how many it nominates.
+  # Every candidate gets every source's score/rank as features, whoever nominated it.
+  sources:
+    ease:     {input: graded, top_n: 100}
+    multivae: {input: graded, top_n: 100}
+    bert:     {input: rating, top_n: 100}
+    als:      {input: graded, top_n: 50}
+    popular:  {input: graded, top_n: 30}
+    text:     {input: z,      top_n: 30}
+    tags:     {input: z,      top_n: 30}
+    itemknn:  {input: graded, top_n: 50}
+    rp3beta:  {input: positives, top_n: 50}
+  # Ranker is trained on val users, reported on test users.
+  train_users: 40000
+  early_stop_share: 0.1
+  # Profile-length augmentation: share of training users shown with only N ratings,
+  # so the ranker learns how much to trust personalisation vs popularity.
+  profile_mix: {full: 0.4, "5": 0.2, "10": 0.2, "20": 0.2}
+  catboost:
+    loss_function: YetiRank
+    eval_metric: "NDCG:top=10"
+    iterations: 1500
+    learning_rate: 0.06
+    depth: 8
+    l2_leaf_reg: 3
+    early_stopping_rounds: 100
+    task_type: GPU
+    random_seed: 42
+  ablation_iterations: 600
+
+gate:
+  # A retrained run replaces production only if it is not worse where it matters.
+  metric: ndcg@10
+  variants: [test, test_short5, test_short20]   # full profile + anonymous visitors
+  max_relative_drop: 0.01        # at most 1% below the production run, per variant
+  min_metric: {test: 0.30, test_short5: 0.15}   # absolute floors (catch broken data)
+  min_coverage: 0.05             # the feed must not collapse onto a few hits
+  must_beat: popular             # and must beat the popularity baseline everywhere

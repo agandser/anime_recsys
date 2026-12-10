@@ -1,36 +1,7 @@
-.git/
-.github/
-
-# Large runtime inputs are mounted by docker-compose, not baked into the image.
-artifacts/
-data/
-
-# Cloud/runtime leftovers.
-.cloud_bundle/
-.cloud_ranker_artifacts/
-cloud_*.zip
-cloud_*.tar.gz
-log/
-log_tensorboard/
-catboost_info/
-*.log
-
-# Python/build caches.
-__pycache__/
-*.py[cod]
-*.pyo
-.pytest_cache/
-.ruff_cache/
-*.egg-info/
-build/
-dist/
-.venv/
-venv/
-
-# Local/editor files.
-.env
-.ipynb_checkpoints/
-.vscode/
-.idea/
-Thumbs.db
-.DS_Store
+data
+artifacts
+.venv
+.git
+**/__pycache__
+*.zip
+frontend/node_modules

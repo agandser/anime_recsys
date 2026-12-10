@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2-rewrite]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-java@v4          # Spark ETL unit tests
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install (CPU torch keeps the job small)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[etl,train,serve,dev]"
+      - name: Lint
+        run: ruff check src tests airflow experiments
+      - name: Test (Spark ETL, models, ranker, serving, gate)
+        run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build            # tsc type check + vite build

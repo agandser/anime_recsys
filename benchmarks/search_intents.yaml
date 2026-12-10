@@ -1,0 +1,61 @@
+# Intent queries for the plot/mood search benchmark.
+# Relevance is derived from AniList tags, not hand-labelled:
+# a title is relevant if it carries every tag in `all` with rank >= min_rank.
+# Each intent is asked in Russian and in English to measure cross-lingual quality.
+
+min_rank: 60
+
+intents:
+  - {ru: "аниме про временную петлю, герой снова и снова проживает одно и то же", en: "anime about a time loop where the hero relives the same events again and again", all: [Time Loop]}
+  - {ru: "путешествия во времени и изменение прошлого", en: "time travel and changing the past", all: [Time Manipulation]}
+  - {ru: "уютная повседневность про походы и кемпинг", en: "cozy slice of life about camping trips", all: [Camping]}
+  - {ru: "спортивное аниме про волейбол", en: "sports anime about volleyball", all: [Volleyball]}
+  - {ru: "баскетбол, школьная команда идёт к чемпионату", en: "basketball, a school team fights for the championship", all: [Basketball]}
+  - {ru: "бейсбол и школьная команда", en: "high school baseball team", all: [Baseball]}
+  - {ru: "аниме про бокс", en: "boxing anime", all: [Boxing]}
+  - {ru: "игра на выживание, где участники должны убивать друг друга", en: "a death game where participants must kill each other to survive", all: [Death Game]}
+  - {ru: "мрачный детектив про расследование убийств", en: "dark detective story investigating murders", all: [Detective]}
+  - {ru: "киберпанк, хакеры и кибернетические импланты в мегаполисе будущего", en: "cyberpunk with hackers and cybernetic implants in a futuristic megacity", all: [Cyberpunk]}
+  - {ru: "постапокалипсис, выживание после конца света", en: "post-apocalyptic survival after the end of the world", all: [Post-Apocalyptic]}
+  - {ru: "антиутопия с тоталитарным обществом", en: "dystopia with a totalitarian society", all: [Dystopian]}
+  - {ru: "попаданец, герой перерождается в фэнтези-мире", en: "isekai where the hero is reborn in a fantasy world", all: [Isekai, Reincarnation]}
+  - {ru: "герой попадает в виртуальную игру и не может выйти", en: "the hero is trapped inside a virtual reality game", all: [Virtual World]}
+  - {ru: "зомби-апокалипсис", en: "zombie apocalypse", all: [Zombie]}
+  - {ru: "вампиры", en: "vampires", all: [Vampire]}
+  - {ru: "призраки и духи умерших", en: "ghosts and spirits of the dead", all: [Ghost]}
+  - {ru: "экзорцисты изгоняют демонов", en: "exorcists who cast out demons", all: [Exorcism]}
+  - {ru: "космическая опера с войной флотов", en: "space opera with fleet battles", all: [Space Opera]}
+  - {ru: "гигантские боевые роботы-мехи", en: "giant fighting mecha robots", all: [Super Robot]}
+  - {ru: "реалистичные военные мехи", en: "realistic military mecha", all: [Real Robot]}
+  - {ru: "самураи в феодальной Японии", en: "samurai in feudal Japan", all: [Samurai]}
+  - {ru: "ниндзя", en: "ninja", all: [Ninja]}
+  - {ru: "пираты и морские приключения", en: "pirates and adventures at sea", all: [Pirates]}
+  - {ru: "история мести", en: "a story of revenge", all: [Revenge]}
+  - {ru: "антигерой, главный герой не хороший человек", en: "an anti-hero protagonist who is not a good person", all: [Anti-Hero]}
+  - {ru: "якудза и преступный мир", en: "yakuza and the criminal underworld", all: [Yakuza]}
+  - {ru: "мафия", en: "mafia", all: [Mafia]}
+  - {ru: "наёмные убийцы", en: "assassins and hitmen", all: [Assassins]}
+  - {ru: "шпионаж и секретные агенты", en: "espionage and secret agents", all: [Espionage]}
+  - {ru: "азартные игры с высокими ставками", en: "high stakes gambling", all: [Gambling]}
+  - {ru: "кулинария и готовка еды", en: "cooking and food", all: [Food]}
+  - {ru: "рок-группа, ребята играют музыку", en: "a rock band playing music together", all: [Band]}
+  - {ru: "классическая музыка и музыканты", en: "classical music and musicians", all: [Classical Music]}
+  - {ru: "айдолы готовятся к концертам", en: "idols preparing for concerts", all: [Idol]}
+  - {ru: "сёги или го, настольные игры", en: "shogi and board games", all: [Shogi]}
+  - {ru: "маджонг", en: "mahjong", all: [Mahjong]}
+  - {ru: "персонаж страдает амнезией и пытается вспомнить прошлое", en: "a character with amnesia tries to remember the past", all: [Amnesia]}
+  - {ru: "обмен телами", en: "body swapping", all: [Body Swapping]}
+  - {ru: "раздвоение личности", en: "dissociative identity, split personality", all: [Dissociative Identities]}
+  - {ru: "травля в школе", en: "bullying at school", all: [Bullying]}
+  - {ru: "хикикомори, затворник не выходит из дома", en: "a hikikomori shut-in who never leaves home", all: [Hikikomori]}
+  - {ru: "главный герой — пожилой человек", en: "an elderly protagonist", all: [Elderly Protagonist]}
+  - {ru: "дружная найденная семья из чужих людей", en: "a found family of strangers", all: [Found Family]}
+  - {ru: "сирота", en: "an orphan protagonist", all: [Orphan]}
+  - {ru: "драконы", en: "dragons", all: [Dragons]}
+  - {ru: "ведьмы и магия", en: "witches and magic", all: [Witch]}
+  - {ru: "экология и защита природы", en: "environmental themes and nature protection", all: [Environmental]}
+  - {ru: "политика и борьба за власть в королевстве", en: "politics and a power struggle in a kingdom", all: [Royal Affairs]}
+  - {ru: "главная героиня — злодейка из отомэ-игры", en: "the heroine is reborn as the villainess of an otome game", all: [Villainess]}
+  - {ru: "успокаивающее аниме иясикэй, чтобы расслабиться", en: "relaxing iyashikei anime", all: [Iyashikei]}
+  - {ru: "космический хоррор в духе Лавкрафта", en: "Lovecraftian cosmic horror", all: [Cosmic Horror]}
+  - {ru: "боди-хоррор с мутациями тела", en: "body horror with grotesque mutations", all: [Body Horror]}

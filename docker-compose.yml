@@ -1,45 +1,148 @@
+name: anime-recsys
+
+x-etl: &etl
+  build:
+    context: .
+    dockerfile: docker/etl.Dockerfile
+  image: anime-recsys-etl:latest
+  volumes:
+    - ./data:/app/data
+    - ./configs:/app/configs:ro
+    - ./src:/app/src:ro
+  environment:
+    - SPARK_DRIVER_MEMORY=${SPARK_DRIVER_MEMORY:-10g}
+    - CLICKHOUSE_HOST=clickhouse
+  profiles: ["jobs"]
+
 services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    ports:
+      - "8123:8123"   # HTTP interface (clickhouse-connect, Grafana)
+      - "9000:9000"   # native protocol
+    environment:
+      - CLICKHOUSE_DB=recsys
+      - CLICKHOUSE_USER=recsys
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-recsys}
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
   api:
-    build: .
-    image: anime-recsys-inference:latest
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: anime-recsys-api:latest
     ports:
       - "8000:8000"
     volumes:
       - ./artifacts:/app/artifacts:ro
+      - ./data/lake:/app/data/lake:ro
+      - ./configs:/app/configs:ro
+      - hf-cache:/root/.cache/huggingface   # e5 weights, downloaded once
     environment:
-      - PYTHONUNBUFFERED=1
-      - OPENBLAS_NUM_THREADS=1
-      - OMP_NUM_THREADS=1
-      - ANIME_RECSYS_ARTIFACTS_DIR=/app/artifacts
-      - ANIME_RECSYS_LLM_API_KEY=${ANIME_RECSYS_LLM_API_KEY:-}
-      - ANIME_RECSYS_LLM_BASE_URL=${ANIME_RECSYS_LLM_BASE_URL:-https://api.vsellm.ru/v1}
-      - ANIME_RECSYS_LLM_MODEL=${ANIME_RECSYS_LLM_MODEL:-anthropic/claude-haiku-4.5}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import json, urllib.request; data=json.load(urllib.request.urlopen('http://localhost:8000/health')); raise SystemExit(0 if data.get('models_loaded') else 1)"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 180s
-
-  frontend:
-    image: anime-recsys-inference:latest
-    build: .
-    command: streamlit run frontend/app.py --server.address 0.0.0.0 --server.port 8501
-    ports:
-      - "8501:8501"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - OPENBLAS_NUM_THREADS=1
-      - OMP_NUM_THREADS=1
-      - ANIME_RECSYS_API_URL=http://api:8000
+      - RECSYS_RUN_DIR=${RECSYS_RUN_DIR:-}      # empty: follow artifacts/runs/production.json
+      - REDIS_URL=redis://redis:6379/0
+      - CLICKHOUSE_HOST=clickhouse
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-recsys}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      # v1 .env files used ANIME_RECSYS_LLM_*; accept both
+      - LLM_API_KEY=${LLM_API_KEY:-${ANIME_RECSYS_LLM_API_KEY:-}}
+      - LLM_BASE_URL=${LLM_BASE_URL:-${ANIME_RECSYS_LLM_BASE_URL:-}}
+      - LLM_MODEL=${LLM_MODEL:-${ANIME_RECSYS_LLM_MODEL:-}}
     depends_on:
-      api:
-        condition: service_healthy
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+      redis: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    image: anime-recsys-web:latest
+    ports:
+      - "5173:80"
+    depends_on: [api]
+
+  # ---------------------------------------------------------------- orchestration
+  # docker compose --profile airflow up -d   ->  http://localhost:8080
+  # Tasks run as sibling containers (Spark / CUDA images), started through a socket
+  # proxy that exposes only the container API instead of the raw Docker socket.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    profiles: ["airflow"]
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      NETWORKS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow.Dockerfile
+    image: anime-recsys-airflow:latest
+    profiles: ["airflow"]
+    # dev setup: one container (scheduler + webserver + SQLite); `gpu` pool = 1 slot
+    command: >
+      bash -c "airflow db migrate &&
+               airflow pools set gpu 1 'single local GPU' &&
+               exec airflow standalone"
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      HOST_PROJECT_DIR: ${HOST_PROJECT_DIR:-}   # absolute project path on the host (.env)
+      DOCKER_URL: tcp://docker-proxy:2375
+      COMPOSE_NETWORK: anime-recsys_default
+      API_URL: http://api:8000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-recsys}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow-home:/opt/airflow
+    depends_on: [docker-proxy]
+
+  # images the DAG runs; built here so `docker compose --profile jobs build` makes all
+  train:
+    build:
+      context: .
+      dockerfile: docker/train.Dockerfile
+    image: anime-recsys-train:latest
+    profiles: ["jobs"]
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./configs:/app/configs:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+  # One-off batch jobs:  docker compose run --rm etl python -m anime_recsys.data.etl
+  etl:
+    <<: *etl
+
+volumes:
+  clickhouse-data:
+  hf-cache:
+  airflow-home:
