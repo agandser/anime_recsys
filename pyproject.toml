@@ -4,7 +4,8 @@ version = "2.0.0"
 description = "Two-stage anime recommender: Spark ETL, collaborative + content retrieval, CatBoost ranking, FastAPI serving, LLM agent"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 
 dependencies = [
     "numpy>=1.26",
@@ -45,7 +46,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
