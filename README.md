@@ -8,6 +8,10 @@ It serves anonymous visitors with no login. A visitor rates a few titles and get
 - plot search in plain Russian or English ("a boy finds a notebook that kills people");
 - a vibe agent: describe a mood, and an LLM searches with our models as tools.
 
+![Rating four titles re-ranks the feed; a title card with co-watch neighbours; the serendipity toggle adds a find; plot search in Russian](docs/demo.gif)
+
+Try it locally without training: `make demo` (see [Run it](#run-it)).
+
 ## Highlights
 
 All numbers are on held-out test users, NDCG@10 over the full catalog.
@@ -341,6 +345,10 @@ Guards:
 - **The profile never passes through the LLM.** The server hands ratings to the tools.
 - **Bounded cost.** At most 6 LLM turns; on the last one `final_answer` is forced.
 - **No key, no problem.** Without an LLM, `/agent` falls back to the rule parser and plot search.
+- **Bring your own key.** The UI's «Агент» tab is a chat with the agent. A visitor can
+  plug in their own OpenAI-compatible key: it travels in `X-LLM-*` headers of that request
+  only, is never stored or logged, and the server sends it only to an allowlist of
+  provider URLs (`LLM_BYOK_BASE_URLS`), never to one the client names.
 
 One real run ([`docs/agent_demo.md`](docs/agent_demo.md), `claude-haiku-4.5` through an
 OpenAI-compatible proxy). The profile is Mushishi 9, Natsume 9, Violet Evergarden 10,

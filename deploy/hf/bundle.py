@@ -1,5 +1,5 @@
 """Pack the files the API needs to serve (no training data, no user ratings) and upload
-them to a Hugging Face model repo. The demo Space and `make demo` download that repo.
+them to a Hugging Face model repo. `make demo` downloads that repo.
 
     python deploy/hf/bundle.py --repo <hf-user>/anime-recsys-artifacts            # upload
     python deploy/hf/bundle.py --repo <hf-user>/anime-recsys-artifacts --dry-run  # list only
