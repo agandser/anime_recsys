@@ -1,6 +1,7 @@
-.PHONY: help up down etl-image etl catalog load-ch serve api web-dev images airflow test test-etl lint
+.PHONY: help demo up down etl-image etl catalog load-ch serve api web-dev images airflow test test-etl lint
 
 help:
+	@echo "demo       download the trained models (1.4 GB), run API + web UI, no training"
 	@echo "up         start ClickHouse + Redis"
 	@echo "etl        Spark ETL: raw ratings -> data/lake (in Docker)"
 	@echo "catalog    AniList enrichment + clean taxonomy + franchise graph"
@@ -12,6 +13,14 @@ help:
 	@echo "airflow    start Airflow (http://localhost:8080), DAG anime_recsys_retrain"
 	@echo "test/lint  run pytest / ruff"
 	@echo "test-etl   Spark ETL tests in the ETL image"
+
+# trained serving artifacts from the Hugging Face Hub (deploy/hf/bundle.py uploads them)
+DEMO_ARTIFACTS ?= Agandser/anime-recsys-artifacts
+
+demo:
+	pip install -q "huggingface_hub>=0.30"
+	hf download $(DEMO_ARTIFACTS) --local-dir .
+	$(MAKE) api
 
 up:
 	docker compose up -d clickhouse redis

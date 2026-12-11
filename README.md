@@ -379,6 +379,12 @@ refresh_anilist → build_catalog → spark_etl → data_checks ┬→ load_clic
 
 ## Run it
 
+Without training: `make demo` downloads the trained models and the catalog (1.4 GB,
+[Agandser/anime-recsys-artifacts](https://huggingface.co/Agandser/anime-recsys-artifacts))
+and starts the API + web UI in Docker on http://localhost:5173.
+
+From scratch:
+
 ```bash
 cp .env.example .env                 # optional: LLM_API_KEY, ADMIN_TOKEN
 make up                              # ClickHouse + Redis

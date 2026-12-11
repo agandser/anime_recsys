@@ -34,9 +34,8 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
     && pip install ".[train,serve]"
 
 # ~1.4 GB of models + catalog, then the bge-m3 query encoder (~2.2 GB) baked into the image
-ARG ARTIFACTS_REPO
-RUN test -n "${ARTIFACTS_REPO}" \
-    && hf download ${ARTIFACTS_REPO} --local-dir /app \
+ARG ARTIFACTS_REPO=Agandser/anime-recsys-artifacts
+RUN hf download ${ARTIFACTS_REPO} --local-dir /app \
     && python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3')" \
     && rm -rf /app/.cache \
     && chown -R user /app

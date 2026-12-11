@@ -42,3 +42,6 @@ Thumbs.db
 
 # Personal interview notes (kept locally, not published)
 /docs/interview.md
+
+# hf download --local-dir . metadata (make demo)
+/.cache/
