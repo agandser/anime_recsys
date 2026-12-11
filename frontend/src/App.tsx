@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { AgentChat } from "./components/AgentChat";
 import { AnimeCard } from "./components/AnimeCard";
 import { DetailPanel } from "./components/DetailPanel";
 import { DEFAULT_FEED, FeedSettings, pipelineSummary, type FeedConfig } from "./components/FeedSettings";
@@ -7,7 +8,7 @@ import { ProfileBuilder } from "./components/ProfileBuilder";
 import type { Anime, Health, ListResponse } from "./types";
 import { useProfile } from "./useProfile";
 
-type Tab = "feed" | "ask";
+type Tab = "feed" | "ask" | "agent";
 
 const FEED_KEY = "anime-recsys.feed";
 
@@ -84,7 +85,7 @@ export default function App() {
       .finally(() => setBusy(false));
   }, [query, profile, includeAdult, personalize, useLlm]);
 
-  const current = tab === "feed" ? feed : ask;
+  const current = tab === "feed" ? feed : tab === "ask" ? ask : null;
   const openCard = (anime: Anime, rank?: number) => {
     setOpen(anime);
     if (current && rank !== undefined)
@@ -110,6 +111,9 @@ export default function App() {
           </button>
           <button className={tab === "ask" ? "active" : ""} onClick={() => setTab("ask")}>
             Запрос своими словами
+          </button>
+          <button className={tab === "agent" ? "active" : ""} onClick={() => setTab("agent")}>
+            Агент
           </button>
         </nav>
         {health && (
@@ -193,7 +197,11 @@ export default function App() {
             </section>
           )}
 
-          {error && <div className="error">{error}</div>}
+          {/* stays mounted on other tabs, so the dialogue survives a tab switch */}
+          <AgentChat hidden={tab !== "agent"} health={health} profile={profile}
+            includeAdult={includeAdult} onOpen={(a) => setOpen(a)} />
+
+          {error && tab !== "agent" && <div className="error">{error}</div>}
 
           {current && (
             <div className="result-meta">

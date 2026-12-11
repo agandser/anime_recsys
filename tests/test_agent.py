@@ -107,3 +107,58 @@ def test_agent_endpoint_runs_the_agent_with_an_llm():
         r = client.post("/agent", json={"messages": [{"role": "user", "content": "x"}],
                                         "ratings": [{"anime_id": 104, "rating": 9}]})
         assert r.status_code == 200 and r.json()["message"] == "пусто"
+
+
+def test_agent_endpoint_uses_the_visitors_own_key(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from anime_recsys.llm import client as client_mod
+    from anime_recsys.serving.api import create_app
+    from anime_recsys.serving.events import NullEventLogger
+    from anime_recsys.serving.settings import Settings
+    from test_serving import DictCache
+
+    sent = []
+
+    class FakeResponse:
+        def __init__(self, status, body):
+            self.status_code, self._body = status, body
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise client_mod.requests.HTTPError(response=self)
+
+        def json(self):
+            return self._body
+
+    answer = {"choices": [{"message": {"content": None, "tool_calls": [_call(
+        "final_answer", {"message": "свой ключ", "items": []})]}}], "usage": {}}
+
+    def fake_post(url, headers, json, timeout):
+        sent.append((url, headers["Authorization"], json["model"]))
+        return FakeResponse(401 if headers["Authorization"].endswith("bad") else 200, answer)
+
+    monkeypatch.setattr(client_mod.requests, "post", fake_post)
+    events = NullEventLogger()
+    app = create_app(recommender=_recommender(), cache=DictCache(), events=events,
+                     settings=Settings.from_env(), llm=None)
+    body = {"messages": [{"role": "user", "content": "тихое"}]}
+    byok = {"X-LLM-Key": "sk-visitor", "X-LLM-Base-Url": "https://openrouter.ai/api/v1/",
+            "X-LLM-Model": "some/model"}
+    with TestClient(app) as client:
+        assert "https://openrouter.ai/api/v1" in client.get("/health").json()["byok"]
+        r = client.post("/agent", json=body, headers=byok)
+        assert r.status_code == 200 and r.json()["message"] == "свой ключ"
+        assert sent == [("https://openrouter.ai/api/v1/chat/completions", "Bearer sk-visitor",
+                         "some/model")]
+        # the server never posts the key to a URL the client made up
+        evil = {**byok, "X-LLM-Base-Url": "http://169.254.169.254/latest"}
+        assert client.post("/agent", json=body, headers=evil).status_code == 400
+        assert client.post("/agent", json=body,
+                           headers={**byok, "X-LLM-Model": ""}).status_code == 400
+        r = client.post("/agent", json=body, headers={**byok, "X-LLM-Key": "sk-bad"})
+        assert r.status_code == 502 and "401" in r.json()["detail"]
+        assert "sk-bad" not in r.text
+        # without a key the endpoint still answers, by plain search
+        assert client.post("/agent", json=body).json()["fallback"] is True
+    assert len(sent) == 2

@@ -197,3 +197,24 @@ h3 { font-size: 14px; margin: 0; }
   padding: 2px 8px; border-radius: 999px; background: var(--accent-2); color: #0f1117; }
 .sub-settings { display: flex; flex-direction: column; gap: 8px; margin: -2px 0 2px 22px;
   padding-left: 10px; border-left: 2px solid var(--line); }
+
+/* ---------- vibe agent */
+.agent { display: flex; flex-direction: column; gap: 14px; }
+.agent[hidden] { display: none; }
+.agent-intro p { margin: 0 0 8px; line-height: 1.5; }
+.agent-llm { display: flex; gap: 10px; align-items: center; }
+.agent-key { display: grid; grid-template-columns: 140px 1fr 1.4fr; gap: 8px; margin-top: 10px; }
+.agent-key p { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 700px) { .agent-key { grid-template-columns: 1fr; } }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); font-size: 13px; }
+.small { font-size: 12px; }
+.chat { display: flex; flex-direction: column; gap: 12px; }
+.msg { border-radius: var(--radius); padding: 10px 14px; line-height: 1.5; }
+.msg.user { align-self: flex-end; max-width: 75%; background: var(--panel-2);
+            border: 1px solid var(--line); white-space: pre-wrap; }
+.msg.bot { background: var(--panel); border: 1px solid var(--line); }
+.msg.bot p { margin: 0 0 10px; white-space: pre-wrap; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.chat-input { display: flex; flex-direction: column; gap: 8px; position: sticky; bottom: 12px; }
+.chat-input textarea { width: 100%; resize: vertical; font-size: 15px; }
+.chat-input .ask-row { justify-content: flex-end; }

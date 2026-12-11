@@ -23,7 +23,7 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[etl,train,serve,dev]"
       - name: Lint
-        run: ruff check src tests airflow experiments
+        run: ruff check src tests airflow experiments deploy
       - name: Test (Spark ETL, models, ranker, serving, gate)
         run: pytest -q
 

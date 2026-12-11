@@ -25,6 +25,7 @@ export interface Anime {
   tag_match?: number;
   reasons?: Reason[];
   explanation?: string;
+  why?: string;          // the vibe agent's reason for this title
 }
 
 export interface QueryPlan {
@@ -64,6 +65,17 @@ export interface Health {
   cache: string;
   events: string;
   llm: boolean;
+  byok?: string[];       // providers a visitor may use with their own key in /agent
+}
+
+export interface AgentReply {
+  request_id: string;
+  message: string;
+  items: Anime[];
+  steps: { tool: string; args: Record<string, unknown>; n_results: number }[];
+  dropped_ids: number[];
+  fallback?: boolean;
+  latency_ms: number;
 }
 
 export type Profile = Record<number, { rating: number; title: string; cover_url: string | null }>;

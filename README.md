@@ -8,6 +8,25 @@ It serves anonymous visitors with no login. A visitor rates a few titles and get
 - plot search in plain Russian or English ("a boy finds a notebook that kills people");
 - a vibe agent: describe a mood, and an LLM searches with our models as tools.
 
+## Highlights
+
+All numbers are on held-out test users, NDCG@10 over the full catalog.
+
+- **Feed: 0.536 NDCG@10, ×2.9 over popularity (0.187).** The CatBoost ranker beats every
+  baseline in every scenario: +6.7 % over the best one on full profiles (masked-set
+  Transformer 0.503, EASE 0.494) and +8.2 % over MultiVAE on 5-rating profiles. The
+  baselines are strong published methods (EASE, MultiVAE, ALS, and ItemKNN / RP3beta,
+  which beat many neural models in Dacrema et al., 2019), each tuned on validation users.
+- **Less popularity bias at no accuracy cost.** The default post-ranking gives +31 % hits
+  on niche titles from franchises the user has not seen, for −0.04 % NDCG. The serendipity
+  mode gives ×2.8 for −4.1 %.
+- **Plot search in Russian ×2.6** (0.175 → 0.464) on a 706-query benchmark of our own:
+  bge-m3 + FAISS with a popularity prior.
+- **A vibe agent that cannot invent titles.** The LLM calls our models as tools; the
+  server drops any title that no tool returned.
+- **~40 ms per fresh feed on CPU** (p90 ~55 ms), ~1 ms from the Redis cache. Capping BLAS
+  threads made it ×7 faster.
+
 ```
 React UI ─► FastAPI ─► 7 candidate sources ─► CatBoost ranker ─► filters + diversity ─► explanations
               │  ▲            (EASE, ALS, MultiVAE, masked-set Transformer,
@@ -69,12 +88,12 @@ CatBoost YetiRank over the union pool (49 features, 8.9 M training rows, 1,500 t
 
 | | full | 5 ratings | 20 ratings | recall@100 | coverage@10 |
 |---|---:|---:|---:|---:|---:|
-| best single model | 0.503 (Transformer) | 0.288 (MultiVAE) | 0.406 (MultiVAE) | 0.781 | — |
+| strongest baseline | 0.503 (Transformer) | 0.288 (MultiVAE) | 0.406 (MultiVAE) | 0.781 | — |
 | **ranker** | **0.536** | **0.312** | **0.434** | **0.808** | 0.207 |
 | gain | +6.7 % | +8.2 % | +6.9 % | | |
 
-The ranker beats the best single model in every scenario. The best single model is a
-different model on long and on short profiles, so a fixed choice would lose somewhere.
+The ranker beats the strongest baseline in every scenario. That baseline is a different
+model on long and on short profiles, so any single model would lose somewhere.
 
 **Ablation: what each source adds on top of all the others** (NDCG@10 change when the
 source is removed and the ranker is retrained; 600 trees per run):
@@ -387,7 +406,7 @@ The raw dataset is [User-Animelist-Dataset](https://huggingface.co/datasets/MRam
   English only. Next: fine-tune the encoder on query–title pairs; the paraphrase generator
   already produces them.
 - **The vibe agent is shown, not measured.** One real run; judging mood fit needs
-  human or LLM-as-judge labels. There is no UI for it yet, only `POST /agent`.
+  human or LLM-as-judge labels.
 - **The LLM's query rewrite is not benchmarked.** The API balance ran out after 84 of
   706 queries. The rewrite's measured value so far is the safeguards above, not NDCG.
 - **Popularity bias everywhere.** The data, the users we learn from and therefore every

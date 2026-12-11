@@ -55,4 +55,4 @@ test-etl:          ## Spark ETL tests inside the ETL image (needs Java)
 		sh -c "pip install -q pytest && python -m pytest -q tests/test_etl.py"
 
 lint:
-	ruff check src tests airflow experiments
+	ruff check src tests airflow experiments deploy

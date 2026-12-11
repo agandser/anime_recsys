@@ -12,7 +12,9 @@ Endpoints
   POST /ask                          natural-language request: LLM (or rules) parses it
                                      into filters + English search text, then /search
   POST /agent                        vibe dialogue: an LLM calls our models as tools
-                                     (llm/agent.py); rules + search without an LLM
+                                     (llm/agent.py); rules + search without an LLM.
+                                     A visitor may bring their own key: X-LLM-Key,
+                                     X-LLM-Base-Url (from an allowlist), X-LLM-Model
   POST /events                       client feedback: click / rate
   POST /admin/reload                 hot-swap to the run the production pointer names
                                      (called by the Airflow DAG after promotion;
@@ -31,6 +33,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
+import requests
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
@@ -231,6 +234,8 @@ def create_app(recommender=None, cache: Cache | None = None,
                      ("off" if isinstance(st.cache, NullCache) else type(st.cache).__name__),
             "events": "off" if isinstance(st.events, NullEventLogger) else "clickhouse",
             "llm": st.parser.uses_llm,
+            # providers a visitor can use with their own key in /agent
+            "byok": list(settings.byok_base_urls),
         }
 
     @app.get("/anime/lookup")
@@ -321,8 +326,26 @@ def create_app(recommender=None, cache: Cache | None = None,
                                                            "plan": (resp.meta or {}).get("plan")})])
         return resp
 
+    def _visitor_llm(key: str | None, base_url: str | None, model: str | None):
+        """An LLM client on the visitor's own key, used for this request only: the key is
+        neither stored nor logged. The base URL must be on the allowlist."""
+        if not key:
+            return None
+        url = (base_url or "").rstrip("/")
+        if url not in settings.byok_base_urls:
+            raise HTTPException(400, f"unsupported LLM provider; allowed: "
+                                     f"{', '.join(settings.byok_base_urls)}")
+        if not model:
+            raise HTTPException(400, "X-LLM-Model is required with X-LLM-Key")
+        from anime_recsys.llm.client import LLMClient
+
+        return LLMClient(api_key=key, base_url=url, model=model, timeout=60)
+
     @app.post("/agent")
-    def agent(request: Request, body: AgentRequest) -> dict:
+    def agent(request: Request, body: AgentRequest,
+              x_llm_key: str | None = Header(default=None, max_length=300),
+              x_llm_base_url: str | None = Header(default=None, max_length=200),
+              x_llm_model: str | None = Header(default=None, max_length=100)) -> dict:
         """The LLM talks, our models are its tools (llm/agent.py). Not cached: a dialogue
         is rarely repeated word for word. Without an LLM it falls back to /ask on the last
         user message, so the endpoint never depends on a third party."""
@@ -332,7 +355,9 @@ def create_app(recommender=None, cache: Cache | None = None,
         ratings = {r.anime_id: r.rating for r in body.ratings}
         last = body.messages[-1].content
         t = time.perf_counter()
-        llm = st.llm if st.llm is not None and getattr(st.llm, "available", False) else None
+        llm = _visitor_llm(x_llm_key, x_llm_base_url, x_llm_model)
+        if llm is None and st.llm is not None and getattr(st.llm, "available", False):
+            llm = st.llm
         if llm is None:
             plan = st.parser.parse(last, use_llm=False)
             out = st.rec.ask(plan, 8, body.include_adult, ratings)
@@ -344,8 +369,12 @@ def create_app(recommender=None, cache: Cache | None = None,
             try:
                 out = VibeAgent(st.rec, llm).run([m.model_dump() for m in body.messages],
                                                  ratings, body.include_adult)
-            except Exception as e:  # noqa: BLE001  provider down / no balance / bad reply
-                logger.warning(f"agent failed: {e}")
+            except requests.HTTPError as e:   # bad key, no balance, unknown model, ...
+                code = e.response.status_code if e.response is not None else "?"
+                logger.warning(f"agent: LLM provider returned {code}")
+                raise HTTPException(502, f"LLM provider returned HTTP {code}") from e
+            except Exception as e:  # noqa: BLE001  provider down / bad reply
+                logger.warning(f"agent failed: {type(e).__name__}")
                 raise HTTPException(502, "LLM provider error") from e
         out["latency_ms"] = round((time.perf_counter() - t) * 1e3, 1)
         out["request_id"] = str(uuid.uuid4())
@@ -393,4 +422,9 @@ def create_app(recommender=None, cache: Cache | None = None,
                                  payload={"rating": body.rating} if body.rating else None)])
         return {"accepted": True}
 
+    if settings.static_dir is not None:
+        # one-container demo: the built web UI next to the API; routes above win
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="web")
     return app

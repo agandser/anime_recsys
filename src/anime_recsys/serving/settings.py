@@ -13,6 +13,18 @@ def _int(name: str, default: int) -> int:
     return int(os.environ.get(name, default))
 
 
+# OpenAI-compatible endpoints a visitor may send their own key to (/agent, X-LLM-* headers).
+# A fixed list: the server must not POST to an arbitrary URL a client names.
+BYOK_BASE_URLS = (
+    "https://api.openai.com/v1",
+    "https://openrouter.ai/api/v1",
+    "https://api.deepseek.com/v1",
+    "https://api.groq.com/openai/v1",
+    "https://api.mistral.ai/v1",
+    "https://api.vsellm.ru/v1",
+)
+
+
 def resolve_run_dir(explicit: str | None, artifacts: Path,
                     fallback: str = "v2-baselines") -> Path:
     """RECSYS_RUN_DIR if set (pin a version), else the promoted run from the pointer the
@@ -40,6 +52,8 @@ class Settings:
     cors_origins: tuple[str, ...]
     admin_token: str | None = None
     blas_threads: int = 4
+    byok_base_urls: tuple[str, ...] = BYOK_BASE_URLS
+    static_dir: Path | None = None   # built web UI served from the API (one-container demo)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -60,4 +74,8 @@ class Settings:
             cors_origins=tuple(env("CORS_ORIGINS", "http://localhost:5173").split(",")),
             admin_token=env("ADMIN_TOKEN") or None,
             blas_threads=_int("BLAS_THREADS", 4),
+            byok_base_urls=tuple(u.strip().rstrip("/") for u in
+                                 env("LLM_BYOK_BASE_URLS", ",".join(BYOK_BASE_URLS)).split(",")
+                                 if u.strip()),
+            static_dir=Path(env("STATIC_DIR")) if env("STATIC_DIR") else None,
         )

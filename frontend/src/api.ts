@@ -1,5 +1,12 @@
 import { discoveryPreset, type FeedConfig } from "./components/FeedSettings";
-import type { Anime, Health, ListResponse, Profile } from "./types";
+import type { AgentReply, Anime, Health, ListResponse, Profile } from "./types";
+
+// a visitor's own OpenAI-compatible key for the vibe agent; sent as headers, per request
+export interface LlmKey {
+  key: string;
+  baseUrl: string;
+  model: string;
+}
 
 const BASE = import.meta.env.VITE_API_URL ?? "/api";
 
@@ -67,6 +74,21 @@ export const api = {
         ratings: ratings(profile),
         personalize: opts.personalize,
         use_llm: opts.useLlm,
+        session_id: SESSION_ID,
+      }),
+    }),
+
+  agent: (messages: { role: "user" | "assistant"; content: string }[], profile: Profile,
+          includeAdult: boolean, llm: LlmKey | null) =>
+    call<AgentReply>("/agent", {
+      method: "POST",
+      headers: llm
+        ? { "X-LLM-Key": llm.key.trim(), "X-LLM-Base-Url": llm.baseUrl, "X-LLM-Model": llm.model.trim() }
+        : {},
+      body: JSON.stringify({
+        messages,
+        ratings: ratings(profile),
+        include_adult: includeAdult,
         session_id: SESSION_ID,
       }),
     }),
